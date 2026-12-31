@@ -1,0 +1,75 @@
+"""Sensor entities for the Neatsvor X600."""
+from __future__ import annotations
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity import DeviceInfo
+
+from .const import DOMAIN
+
+
+class X600Sensor(SensorEntity):
+    def __init__(self, hub, key: str, name: str, unique: str) -> None:
+        self._hub = hub
+        self._key = key
+        self._attr_name = name
+        self._attr_unique_id = unique
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(identifiers={(DOMAIN, self._hub.base)}, name="Neatsvor X600")
+
+    @callback
+    def _update(self) -> None:
+        self.schedule_update_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        self._hub.add_listener(self._update)
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._hub.remove_listener(self._update)
+
+
+class X600Battery(X600Sensor):
+    _attr_device_class = SensorDeviceClass.BATTERY
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "%"
+
+    def __init__(self, hub) -> None:
+        super().__init__(hub, "battery", "Battery", "x600_battery")
+
+    @property
+    def native_value(self):
+        v = self._hub.state.get("battery")
+        try:
+            return int(float(v))
+        except (TypeError, ValueError):
+            return None
+
+
+class X600Error(X600Sensor):
+    def __init__(self, hub) -> None:
+        super().__init__(hub, "error", "Error", "x600_error")
+
+    @property
+    def native_value(self):
+        v = self._hub.state.get("error")
+        if not v or v == "none":
+            return "none"
+        return v
+
+
+class X600State(X600Sensor):
+    def __init__(self, hub) -> None:
+        super().__init__(hub, "vstate", "State", "x600_state")
+
+    @property
+    def native_value(self):
+        return self._hub.state.get("vstate") or self._hub.state.get("state") or "unknown"
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
+    hub = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([X600Battery(hub), X600Error(hub), X600State(hub)])
+    return True

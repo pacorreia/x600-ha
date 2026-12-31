@@ -1,0 +1,48 @@
+"""Select entities for the Neatsvor X600 (fan + water)."""
+from __future__ import annotations
+
+from homeassistant.components.select import SelectEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity import DeviceInfo
+
+from .const import DOMAIN, FAN_LEVELS, WATER_LEVELS
+
+
+class X600Select(SelectEntity):
+    def __init__(self, hub, topic: str, name: str, unique: str, options: list) -> None:
+        self._hub = hub
+        self._topic = topic
+        self._attr_name = name
+        self._attr_unique_id = unique
+        self._attr_options = options
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(identifiers={(DOMAIN, self._hub.base)}, name="Neatsvor X600")
+
+    @property
+    def current_option(self):
+        return self._hub.state.get(self._topic)
+
+    @callback
+    def _update(self) -> None:
+        self.schedule_update_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        self._hub.add_listener(self._update)
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._hub.remove_listener(self._update)
+
+    async def async_select_option(self, option: str) -> None:
+        await self._hub.async_send(self.hass, self._topic, option)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
+    hub = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([
+        X600Select(hub, "fan", "Fan", "x600_fan", FAN_LEVELS),
+        X600Select(hub, "water", "Water", "x600_water", WATER_LEVELS),
+    ])
+    return True

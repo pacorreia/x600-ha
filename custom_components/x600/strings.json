@@ -1,0 +1,16 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Neatsvor X600",
+        "description": "MQTT base topic the x600_bridged daemon publishes to.",
+        "data": {
+          "base_topic": "Base topic"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Only a single X600 instance is allowed."
+    }
+  }
+}

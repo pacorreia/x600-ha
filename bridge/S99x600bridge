@@ -1,0 +1,37 @@
+#!/bin/sh /etc/rc.common
+# Autostart the X600<->Home Assistant MQTT bridge on boot.
+# Install as /etc/init.d/S99x600bridge (same style as the stock start_tyclient).
+#
+#   scp build/x600_bridged.arm root@<ip>:/usr/ty/x600_bridged
+#   cp S99x600bridge /etc/init.d/ && chmod +x /etc/init.d/S99x600bridge
+#   /etc/init.d/S99x600bridge start
+#
+# Primary: static C daemon (no Python, no shared libs). If you prefer the
+# Python bridge instead, set BIN=/usr/ty/x600_bridge.py and run it with
+# python3 (same --host/--port/--user/--pass flags).
+
+START=99
+STOP=10
+
+BIN=/usr/ty/x600_bridged
+BROKER=192.168.2.12     # your Mosquitto/HA host
+PORT=1883
+USER="paulo"
+PASS='n4^VL2TjW$0@7T'
+INTERVAL=5              # seconds between state/map publishes
+PIDFILE=/var/run/x600bridge.pid
+
+start() {
+    [ -x "$BIN" ] || { echo "$BIN missing"; return 1; }
+    ( trap '' HUP; cd /usr/ty/ && \
+      "$BIN" --host "$BROKER" --port "$PORT" --user "$USER" --pass "$PASS" \
+        --state-interval "$INTERVAL" >> /mnt/UDISK/bvlog/x600bridge.log 2>&1 & \
+      echo $! > "$PIDFILE" )
+}
+
+stop() {
+    [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null
+    rm -f "$PIDFILE"
+}
+
+restart() { stop; sleep 1; start; }

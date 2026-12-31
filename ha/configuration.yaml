@@ -1,0 +1,127 @@
+# Home Assistant side of the X600 bridge.
+#
+# The bridge (bridge/x600_bridge.py) publishes MQTT *discovery* configs, so in
+# the common case you add NOTHING here — just make sure the Mosquitto broker
+# add-on is running and the bridge points at it. Entities appear automatically
+# as `vacuum.x600_vacuum` plus battery/fan/state/error/water sensors.
+#
+# Use this file only if you prefer explicit (non-discovery) entities, or want
+# to customise names/icons. Topics match the bridge's base `x600_bridge/x600`.
+
+mqtt:
+  # If using the Mosquitto add-on on the HA host, broker is usually localhost.
+  broker: core-mosquitto
+  port: 1883
+  # user: !secret mqtt_user
+  # password: !secret mqtt_password
+
+vacuum:
+  - platform: mqtt
+    name: Vacuum
+    unique_id: x600_vacuum
+    # state topic carries the robot state; map it to HA vacuum states in the
+    # bridge (or use a template sensor). Command topic sends start/pause/...
+    state_topic: x600_bridge/x600/state
+    command_topic: x600_bridge/x600/cmd
+    # Optional: expose the map stream as an image sensor elsewhere.
+    retain: false
+
+sensor:
+  - platform: mqtt
+    name: Battery
+    unique_id: x600_battery
+    state_topic: x600_bridge/x600/battery
+    unit_of_measurement: "%"
+    device_class: battery
+  - platform: mqtt
+    name: Fan
+    unique_id: x600_fan
+    state_topic: x600_bridge/x600/fan
+  - platform: mqtt
+    name: Error
+    unique_id: x600_error
+    state_topic: x600_bridge/x600/error
+  - platform: mqtt
+    name: State
+    unique_id: x600_state
+    state_topic: x600_bridge/x600/state
+
+# Raw map/trajectory stream (hex) for a custom map card / progress sensor:
+#   x600_bridge/x600/map
+# DP traffic mirrored from tyclient (useful while tuning):
+#   x600_bridge/x600/dp_log
+
+# Raw commands (anything not in the vacuum entity): publish JSON to
+#   x600_bridge/x600/cmd   e.g. {"Cmd":"map_change"} or "set_volume:50"
+
+# --- Maps: store, visualise, select active, clean rooms, speak ------------
+# Stored maps live in input_text (id:list). The bridge publishes each received
+# map to x600_bridge/x600/map; an automation can append ids here. Visualise the
+# active map with a custom card reading x600_bridge/x600/map.
+input_text:
+  x600_maps:
+    name: X600 stored maps
+    initial: "1:default"
+    max: 255
+  x600_active_map:
+    name: X600 active map
+    initial: "1"
+
+select:
+  - platform: mqtt
+    name: Water
+    unique_id: x600_water
+    state_topic: x600_bridge/x600/water
+    command_topic: x600_bridge/x600/water
+    options: ["off", "low", "high", "default"]
+  - platform: template
+    name: X600 active map
+    options: ["1", "2", "3"]   # keep in sync with stored maps
+    value_template: "{{ states('input_text.x600_active_map') }}"
+    update_service:
+      service: input_text.set_value
+      target: { entity_id: input_text.x600_active_map }
+
+script:
+  x600_map:
+    alias: "X600: request map/trajectory"
+    sequence:
+      - service: mqtt.publish
+        data: { topic: x600_bridge/x600/map_req, payload: "" }
+  x600_set_active_map:
+    alias: "X600: push selected map as active"
+    sequence:
+      - service: mqtt.publish
+        data:
+          topic: x600_bridge/x600/map_sel
+          payload: "{{ states('input_text.x600_active_map') }}"
+  x600_clean_rooms:
+    alias: "X600: clean selected rooms"
+    fields:
+      rooms: { description: comma-separated room ids, selector: { text: } }
+    sequence:
+      - service: mqtt.publish
+        data:
+          topic: x600_bridge/x600/rooms
+          payload: "{{ rooms }}"
+  # Speak is not native TTS: the robot plays a bundled wav via aplay. Payload is
+  # a sound name from /overlay/usr/default (welcome, auto_clean, room_clean,
+  # charging, bump_stuck, cliff_trigger, no_dust_box, destination, exploration,
+  # go_sleeping, dust_collection, mop_clean, ...). Map HA events to sounds here.
+  x600_say:
+    alias: "X600: play a sound on the robot"
+    fields:
+      sound: { description: sound name (no .wav), selector: { text: } }
+    sequence:
+      - service: mqtt.publish
+        data:
+          topic: x600_bridge/x600/say
+          payload: "{{ sound }}"
+
+# Speak HA events: trigger this on any event you care about.
+automation:
+  - alias: "X600: announce on motion detected"
+    trigger: { platform: event, event_type: tuya.event }
+    action:
+      - service: script.x600_say
+        data: { sound: "destination" }

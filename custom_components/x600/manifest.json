@@ -1,0 +1,11 @@
+{
+  "domain": "x600",
+  "name": "Neatsvor X600",
+  "codeowners": ["@pacorreia"],
+  "config_flow": true,
+  "dependencies": ["mqtt"],
+  "documentation": "https://github.com/pacorreia/x600-ha",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "version": "1.0.0"
+}
