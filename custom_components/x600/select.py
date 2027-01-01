@@ -10,9 +10,11 @@ from .const import DOMAIN, FAN_LEVELS, WATER_LEVELS
 
 
 class X600Select(SelectEntity):
-    def __init__(self, hub, topic: str, name: str, unique: str, options: list) -> None:
+    def __init__(self, hub, topic: str, name: str, unique: str, options: list,
+                 default: str | None = None) -> None:
         self._hub = hub
         self._topic = topic
+        self._default = default
         self._attr_name = name
         self._attr_unique_id = unique
         self._attr_options = options
@@ -23,7 +25,9 @@ class X600Select(SelectEntity):
 
     @property
     def current_option(self):
-        return self._hub.state.get(self._topic)
+        # /water is only published when the robot logs WaterTankShift, so fall
+        # back to the neutral default until a real value arrives.
+        return self._hub.state.get(self._topic) or self._default
 
     @callback
     def _update(self) -> None:
@@ -43,6 +47,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     hub = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([
         X600Select(hub, "fan", "Fan", "x600_fan", FAN_LEVELS),
-        X600Select(hub, "water", "Water", "x600_water", WATER_LEVELS),
+        X600Select(hub, "water", "Water", "x600_water", WATER_LEVELS, default="default"),
     ])
     return True
