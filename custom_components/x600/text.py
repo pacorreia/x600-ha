@@ -1,0 +1,31 @@
+"""Text entity for the Neatsvor X600 (rooms to clean)."""
+from __future__ import annotations
+
+from homeassistant.components.text import TextEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import DeviceInfo
+
+from .const import DOMAIN
+
+
+class X600Rooms(TextEntity):
+    _attr_name = "Rooms"
+    _attr_unique_id = "x600_rooms"
+
+    def __init__(self, hub) -> None:
+        self._hub = hub
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(identifiers={(DOMAIN, self._hub.base)}, name="Neatsvor X600")
+
+    async def async_set_value(self, value: str) -> None:
+        # comma-separated room ids -> bridge /rooms -> zone_clean
+        await self._hub.async_send(self.hass, "rooms", value)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
+    hub = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([X600Rooms(hub)])
+    return True

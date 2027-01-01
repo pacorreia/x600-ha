@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN, TOPIC_BATTERY, TOPIC_ERROR, TOPIC_FAN, TOPIC_STATE, TOPIC_VSTATE, TOPIC_WATER
 
-PLATFORMS = ["vacuum", "sensor", "select"]
+PLATFORMS = ["vacuum", "sensor", "select", "button", "number", "text"]
 
 _SUB_TOPICS = (TOPIC_STATE, TOPIC_VSTATE, TOPIC_BATTERY, TOPIC_ERROR, TOPIC_FAN, TOPIC_WATER)
 
