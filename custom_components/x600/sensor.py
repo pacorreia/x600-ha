@@ -50,8 +50,6 @@ class X600Battery(X600Sensor):
 
 
 class X600Error(X600Sensor):
-    _attr_device_class = SensorDeviceClass.PROBLEM
-
     def __init__(self, hub) -> None:
         super().__init__(hub, "error", "Error", "x600_error")
 
