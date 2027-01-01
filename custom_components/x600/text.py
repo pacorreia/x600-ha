@@ -12,6 +12,8 @@ from .const import DOMAIN
 class X600Rooms(TextEntity):
     _attr_name = "Rooms"
     _attr_unique_id = "x600_rooms"
+    # Write-only command field; 2026.12 reads native_value at add time.
+    _attr_native_value = ""
 
     def __init__(self, hub) -> None:
         self._hub = hub

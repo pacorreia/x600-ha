@@ -50,6 +50,8 @@ class X600Vacuum(StateVacuumEntity):
         | VacuumEntityFeature.FAN_SPEED
         | VacuumEntityFeature.STATE
     )
+    # 2026.12 reads fan_speed_list when building capability attributes.
+    _attr_fan_speed_list = [25, 50, 75, 100]
 
     def __init__(self, hub) -> None:
         self._hub = hub
