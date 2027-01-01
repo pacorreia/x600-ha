@@ -77,7 +77,29 @@ class X600State(X600Sensor):
         return map_state(raw) if raw else "unknown"
 
 
+class X600Rooms(X600Sensor):
+    """Room table decoded from the map protobuf."""
+
+    def __init__(self, hub) -> None:
+        super().__init__(hub, "map", "Rooms", "x600_rooms")
+
+    @property
+    def native_value(self):
+        names = [r["name"] for r in (self._hub.map or {}).get("room_names", [])]
+        return ", ".join(names) or "none"
+
+    @property
+    def extra_state_attributes(self):
+        m = self._hub.map or {}
+        return {
+            "rooms": {str(r["id"]): r["name"] for r in m.get("room_names", [])},
+            "select_rooms": m.get("select_rooms", []),
+            "width": m.get("width"),
+            "height": m.get("height"),
+        }
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
     hub = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([X600Battery(hub), X600Error(hub), X600State(hub)])
+    async_add_entities([X600Battery(hub), X600Error(hub), X600State(hub), X600Rooms(hub)])
     return True

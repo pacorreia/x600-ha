@@ -43,10 +43,45 @@ class X600Select(SelectEntity):
         await self._hub.async_send(self.hass, self._topic, option)
 
 
+class X600RoomSelect(SelectEntity):
+    """Pick a room by name; publishes its id to /rooms (zone_clean)."""
+
+    _attr_name = "Room"
+    _attr_unique_id = "x600_room"
+
+    def __init__(self, hub) -> None:
+        self._hub = hub
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(identifiers={(DOMAIN, self._hub.base)}, name="Neatsvor X600")
+
+    @property
+    def options(self) -> list:
+        return [r["name"] for r in (self._hub.map or {}).get("room_names", [])]
+
+    @callback
+    def _update(self) -> None:
+        self.schedule_update_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        self._hub.add_listener(self._update)
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._hub.remove_listener(self._update)
+
+    async def async_select_option(self, option: str) -> None:
+        for r in (self._hub.map or {}).get("room_names", []):
+            if r["name"] == option:
+                await self._hub.async_send(self.hass, "rooms", str(r["id"]))
+                return
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
     hub = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([
         X600Select(hub, "fan", "Fan", "x600_fan", FAN_LEVELS),
         X600Select(hub, "water", "Water", "x600_water", WATER_LEVELS, default="default"),
+        X600RoomSelect(hub),
     ])
     return True
