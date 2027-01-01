@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
 
 from .const import DOMAIN, raw_state
+from .vacuum import map_state
 
 
 class X600Sensor(SensorEntity):
@@ -49,6 +50,8 @@ class X600Battery(X600Sensor):
 
 
 class X600Error(X600Sensor):
+    _attr_device_class = SensorDeviceClass.PROBLEM
+
     def __init__(self, hub) -> None:
         super().__init__(hub, "error", "Error", "x600_error")
 
@@ -60,13 +63,20 @@ class X600Error(X600Sensor):
         return v
 
 
+STATE_OPTIONS = ["unknown", "idle", "cleaning", "docked", "returning", "paused", "error"]
+
+
 class X600State(X600Sensor):
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = STATE_OPTIONS
+
     def __init__(self, hub) -> None:
         super().__init__(hub, "vstate", "State", "x600_state")
 
     @property
     def native_value(self):
-        return raw_state(self._hub) or "unknown"
+        raw = raw_state(self._hub)
+        return map_state(raw) if raw else "unknown"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
