@@ -47,7 +47,8 @@ class X600Vacuum(StateVacuumEntity):
         | VacuumEntityFeature.PAUSE
         | VacuumEntityFeature.STOP
         | VacuumEntityFeature.RETURN_HOME
-        | VacuumEntityFeature.FAN
+        | VacuumEntityFeature.FAN_SPEED
+        | VacuumEntityFeature.STATE
     )
 
     def __init__(self, hub) -> None:
@@ -87,6 +88,10 @@ class X600Vacuum(StateVacuumEntity):
 
     async def async_return_to_base(self) -> None:
         await self._cmd("return_to_base")
+
+    @property
+    def fan_speed(self) -> str | None:
+        return self._hub.state.get("fan")
 
     async def async_set_fan_speed(self, fan_speed: int) -> None:
         await self._hub.async_send(self.hass, "fan", fan_verb(fan_speed))
