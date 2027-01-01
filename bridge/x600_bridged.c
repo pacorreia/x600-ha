@@ -164,20 +164,22 @@ static int mqtt_connect(mqtt_t *m, const char *host, int port,
 
 static int mqtt_publish(mqtt_t *m, const char *topic, const char *payload, int retain) {
     if (m->fd < 0 || !m->connected) return -1;
-    unsigned char buf[MAX_PAYLOAD + MAX_TOPIC + 8];
+    int plen = (int)strlen(payload);
+    unsigned char *buf = malloc((size_t)plen + MAX_TOPIC + 16);   /* map hex is ~100 KB */
+    if (!buf) return -1;
     int o = 0;
     buf[o++] = MQTT_PUBLISH | (retain ? 0x01 : 0);
     unsigned char rl[4]; int rln = enc_len(rl, 0); o += rln; int hlen = o;
     o += put_str(buf + o, topic);
-    int plen = (int)strlen(payload);
     memcpy(buf + o, payload, plen); o += plen;
     int remlen = o - hlen;
     unsigned char tmp[4]; int tn = enc_len(tmp, (uint32_t)remlen);
     memmove(buf + 1 + tn, buf + 1 + rln, remlen + 0);
     memcpy(buf + 1, tmp, tn);
     o += (tn - rln);
-    if (write(m->fd, buf, o) != o) return -1;
-    return 0;
+    int rc = write(m->fd, buf, o) == o ? 0 : -1;
+    free(buf);
+    return rc;
 }
 
 static int mqtt_subscribe(mqtt_t *m, const char *topic) {
@@ -266,6 +268,24 @@ static int bv_read_map(char *out, int outcap, int timeout_s) {
     close(fd);
     out[total] = 0;
     return total;
+}
+
+#define MAP_FILE  "/mnt/UDISK/map/map.tar.gz"
+
+/* Local map store (gzipped sweeper.MapData); the 1234 server is not always up. */
+static int read_map_file(char *out, int outcap) {
+    FILE *f = fopen(MAP_FILE, "rb");
+    if (!f) return -1;
+    int n = (int)fread(out, 1, outcap, f);
+    fclose(f);
+    return n > 0 ? n : -1;
+}
+
+static int to_hex(const char *in, int n, char *out) {
+    static const char H[] = "0123456789abcdef";
+    for (int i = 0; i < n; i++) { out[2 * i] = H[(unsigned char)in[i] >> 4]; out[2 * i + 1] = H[in[i] & 15]; }
+    out[2 * n] = 0;
+    return 2 * n;
 }
 
 /* tail tyclient log; returns lines appended to out (newline separated). */
@@ -501,15 +521,15 @@ int main(int argc, char **argv) {
     publish_discovery(&m);
 
     long log_off = 0, last_state = 0;
-    char mapbuf[8192], logbuf[2048], topic[MAX_TOPIC], payload[MAX_PAYLOAD];
+    char mapbuf[49152], hexbuf[98305], logbuf[2048], topic[MAX_TOPIC], payload[MAX_PAYLOAD];
 
     for (;;) {
         long now = now_s();
         /* periodic state/map */
         if (now - last_state >= cfg.state_interval) {
             last_state = now;
-            int n = bv_read_map(mapbuf, sizeof mapbuf, 2);
-            if (n > 0) mqtt_publish(&m, BASE_TOPIC "/map", mapbuf, 0);
+            int n = read_map_file(mapbuf, sizeof mapbuf);
+            if (n > 0) { to_hex(mapbuf, n, hexbuf); mqtt_publish(&m, BASE_TOPIC "/map", hexbuf, 0); }
             n = bv_tail_log(&log_off, logbuf, sizeof logbuf);
             if (n > 0) mqtt_publish(&m, BASE_TOPIC "/dp_log", logbuf, 0);
             publish_state(&m);   /* battery/fan/state/error from bvrobot.log JSON */
@@ -548,7 +568,11 @@ int main(int argc, char **argv) {
                     memcpy(name, payload, nl); name[nl] = 0;
                     snprintf(arg, sizeof arg, "%s", colon + 1); }
                 else snprintf(name, sizeof name, "%.*s", (int)sizeof(name) - 1, payload);
-                if (strstr(topic, "/map_req"))      bv_send_command("map_change", arg[0] ? arg : NULL);
+                if (strstr(topic, "/map_req")) {
+                    int n = read_map_file(mapbuf, sizeof mapbuf);
+                    if (n > 0) { to_hex(mapbuf, n, hexbuf); mqtt_publish(&m, BASE_TOPIC "/map", hexbuf, 0); }
+                    bv_send_command("map_change", arg[0] ? arg : NULL);
+                }
                 else if (strstr(topic, "/map_sel")) { char j[128]; snprintf(j, sizeof j, "{\"Cmd\":\"map_change\",\"MapId\":%s}", arg); bv_send_json(j); }
                 else if (strstr(topic, "/rooms"))   { char j[256]; snprintf(j, sizeof j, "{\"Cmd\":\"zone_clean\",\"Rooms\":\"%.200s\"}", payload); bv_send_json(j); }
                 else if (strstr(topic, "/say"))     bv_play_sound(payload);

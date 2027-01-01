@@ -85,17 +85,15 @@ class X600Rooms(X600Sensor):
 
     @property
     def native_value(self):
-        names = [r["name"] for r in (self._hub.map or {}).get("room_names", [])]
+        names = [r["name"] for r in self._hub.rooms if r["name"]]
         return ", ".join(names) or "none"
 
     @property
     def extra_state_attributes(self):
-        m = self._hub.map or {}
         return {
-            "rooms": {str(r["id"]): r["name"] for r in m.get("room_names", [])},
-            "select_rooms": m.get("select_rooms", []),
-            "width": m.get("width"),
-            "height": m.get("height"),
+            "rooms": {str(r["id"]): r["name"] for r in self._hub.rooms},
+            "fan_levels": {str(r["id"]): r["fan"] for r in self._hub.rooms},
+            "water_levels": {str(r["id"]): r["water"] for r in self._hub.rooms},
         }
 
 

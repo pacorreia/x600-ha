@@ -58,7 +58,7 @@ class X600RoomSelect(SelectEntity):
 
     @property
     def options(self) -> list:
-        return [r["name"] for r in (self._hub.map or {}).get("room_names", [])]
+        return [r["name"] for r in self._hub.rooms if r["name"]]
 
     @callback
     def _update(self) -> None:
@@ -71,7 +71,7 @@ class X600RoomSelect(SelectEntity):
         self._hub.remove_listener(self._update)
 
     async def async_select_option(self, option: str) -> None:
-        for r in (self._hub.map or {}).get("room_names", []):
+        for r in self._hub.rooms:
             if r["name"] == option:
                 await self._hub.async_send(self.hass, "rooms", str(r["id"]))
                 return

@@ -83,6 +83,26 @@ def parse_map(data: bytes) -> dict:
     return out
 
 
+def parse_rooms_attr(text: str) -> list:
+    """Parse room_attributes.txt: room_id/room_name/fan_level/water_level blocks."""
+    rooms: list = []
+    cur = None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("room_id:"):
+            cur = {"id": int(line.split(":")[1]), "name": "", "fan": None, "water": None}
+            rooms.append(cur)
+        elif cur is None:
+            continue
+        elif line.startswith("room_name:"):
+            cur["name"] = line.split(":", 1)[1].strip()
+        elif line.startswith("fan_level:"):
+            cur["fan"] = int(line.split(":")[1])
+        elif line.startswith("water_level:"):
+            cur["water"] = int(line.split(":")[1])
+    return rooms
+
+
 def rooms_from_cells(decoded: dict) -> dict:
     """room_id -> list of (x, y) floor cells."""
     w = decoded["width"] or 1
