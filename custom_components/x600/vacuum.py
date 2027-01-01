@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import json
 
-from homeassistant.components.vacuum import VacuumEntity, VacuumEntityFeature
+from homeassistant.components.vacuum import StateVacuumEntity, VacuumEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
 
-from .const import DOMAIN
+from .const import DOMAIN, raw_state
 
 # Prefix match, same order as map_vac_state() in x600_bridged.c.
 _STATE_MAP = (
@@ -39,7 +39,7 @@ def fan_verb(percent: int) -> str:
     return "max"
 
 
-class X600Vacuum(VacuumEntity):
+class X600Vacuum(StateVacuumEntity):
     _attr_name = "X600 Vacuum"
     _attr_unique_id = "x600_vacuum"
     _attr_supported_features = (
@@ -60,7 +60,7 @@ class X600Vacuum(VacuumEntity):
 
     @property
     def state(self) -> str:
-        raw = self._hub.state.get("vstate") or self._hub.state.get("state") or ""
+        raw = raw_state(self._hub)
         return map_state(raw) if raw else "unknown"
 
     @callback

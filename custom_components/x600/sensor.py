@@ -6,7 +6,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
 
-from .const import DOMAIN
+from .const import DOMAIN, raw_state
 
 
 class X600Sensor(SensorEntity):
@@ -66,7 +66,7 @@ class X600State(X600Sensor):
 
     @property
     def native_value(self):
-        return self._hub.state.get("vstate") or self._hub.state.get("state") or "unknown"
+        return raw_state(self._hub) or "unknown"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:

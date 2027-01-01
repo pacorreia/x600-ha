@@ -118,6 +118,7 @@ static int put_str(unsigned char *b, const char *s) {
 
 static int mqtt_connect(mqtt_t *m, const char *host, int port,
                         const char *user, const char *pass) {
+    if (m->fd >= 0) close(m->fd);   /* reconnect: drop old socket, don't leak fd */
     m->fd = socket(AF_INET, SOCK_STREAM, 0);
     if (m->fd < 0) return -1;
     struct sockaddr_in sa = {0};
