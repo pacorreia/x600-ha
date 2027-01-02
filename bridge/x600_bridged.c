@@ -201,19 +201,23 @@ static int mqtt_subscribe(mqtt_t *m, const char *topic) {
 static int mqtt_read(mqtt_t *m, char *topic, int *topiclen, char *payload, int *paylen) {
     unsigned char h[1];
     ssize_t r = read(m->fd, h, 1);
+    if (r == 0) loge("mqtt eof from broker");
+    else if (r < 0) loge("mqtt read err");
     if (r <= 0) { m->connected = 0; return -1; }
     uint32_t rem = 0, mul = 1;
     for (int ri = 0; ri < 4; ri++) {
-        unsigned char b; if (read(m->fd, &b, 1) != 1) return -1;
+        unsigned char b; if (read(m->fd, &b, 1) != 1) { loge("mqtt hdr short"); return -1; }
         rem += (b & 0x7F) * mul; mul *= 128;
         if (!(b & 0x80)) break;
     }
+    loge("mqtt pkt type %02x rem %u", h[0], rem);
     unsigned char *body = malloc(rem + 1);
     if (!body) return -1;
     uint32_t got = 0;
     while (got < rem) {
         r = read(m->fd, body + got, rem - got);
-        if (r <= 0) { free(body); m->connected = 0; return -1; }
+        if (r <= 0) { free(body); m->connected = 0;
+            loge("mqtt body short got %u rem %u hdr %02x r %zd", got, rem, h[0], r); return -1; }
         got += r;
     }
     int type = h[0] & 0xF0;
@@ -532,6 +536,18 @@ int main(int argc, char **argv) {
             if (n > 0) { to_hex(mapbuf, n, hexbuf); mqtt_publish(&m, BASE_TOPIC "/map", hexbuf, 0); }
             n = bv_tail_log(&log_off, logbuf, sizeof logbuf);
             if (n > 0) mqtt_publish(&m, BASE_TOPIC "/dp_log", logbuf, 0);
+            /* DP 6/7 carry the robot pose (0..9999); republish as "x,y". */
+            {
+                char px[16], py[16], pos[40];
+                static char lastpos[40] = "";
+                if (jget(logbuf, "\"6\":", px, sizeof px) && jget(logbuf, "\"7\":", py, sizeof py)) {
+                    snprintf(pos, sizeof pos, "%s,%s", px, py);
+                    if (strcmp(pos, lastpos)) {
+                        snprintf(lastpos, sizeof lastpos, "%s", pos);
+                        mqtt_publish(&m, BASE_TOPIC "/pos", pos, 0);
+                    }
+                }
+            }
             publish_state(&m);   /* battery/fan/state/error from bvrobot.log JSON */
             /* (publish_state reads the log tail itself, so run it every interval) */
         }

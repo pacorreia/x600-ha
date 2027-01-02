@@ -18,7 +18,7 @@ from .map_decoder import parse_rooms_attr
 
 PLATFORMS = ["vacuum", "sensor", "select", "button", "number", "text"]
 
-_SUB_TOPICS = (TOPIC_STATE, TOPIC_VSTATE, TOPIC_BATTERY, TOPIC_ERROR, TOPIC_FAN, TOPIC_WATER, "map")
+_SUB_TOPICS = (TOPIC_STATE, TOPIC_VSTATE, TOPIC_BATTERY, TOPIC_ERROR, TOPIC_FAN, TOPIC_WATER, "map", "pos")
 
 
 class X600Hub:
@@ -28,6 +28,7 @@ class X600Hub:
         self.base = entry.data["base_topic"].rstrip("/")
         self.state: dict[str, str] = {}
         self.rooms: list = []
+        self.geo: str = ""
         self._listeners: list = []
         self._removes: list = []
 
@@ -54,6 +55,8 @@ class X600Hub:
                 with tarfile.open(fileobj=io.BytesIO(raw)) as tf:
                     f = tf.extractfile("room_attributes.txt")
                     self.rooms = parse_rooms_attr(f.read().decode()) if f else []
+                    g = tf.extractfile("room_contours.txt")
+                    self.geo = g.read().decode() if g else ""
             except (ValueError, IndexError, OSError, tarfile.Error):
                 self.rooms = []
         self.notify()

@@ -99,6 +99,26 @@ topics instead of the YAML platform. Install by copying it into your HA config's
 Devices & Services (base topic defaults to `x600_bridge/x600`; requires the MQTT
 integration). Also installable via HACS as a custom repository.
 
+## Dashboard
+
+`dashboards/x600-dashboard.yaml` is a ready Lovelace dashboard: map card plus
+every control (start/pause/stop/dock, fan, water, room, volume, active map,
+say, request map) and the battery/state/position/error sensors.
+
+The map card (`custom_components/x600/www/x600-map-card.js`) draws the room
+polygons from `room_contours.txt`, labels them, moves a dot for the robot
+(`sensor.x600_position`, raw Tuya DP 6/7 pose) and selects a room on click.
+
+Setup:
+
+1. Settings → Dashboards → ⋮ → Resources → add `/x600/x600-map-card.js`
+   (type: Module Loader).
+2. Create a dashboard (or edit one) and paste `dashboards/x600-dashboard.yaml`.
+
+Card options: `follow: true` centers the view on the robot, `zoom` sets the
+view width in meters, `pos_scale` converts DP pose units to meters (default
+0.01 — tune once you see live positions).
+
 ## Why static C (and not Python)?
 
 OpenWrt boards usually have no Python and no paho. The C daemon embeds its own

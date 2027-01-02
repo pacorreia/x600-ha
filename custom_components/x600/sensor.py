@@ -94,10 +94,22 @@ class X600Rooms(X600Sensor):
             "rooms": {str(r["id"]): r["name"] for r in self._hub.rooms},
             "fan_levels": {str(r["id"]): r["fan"] for r in self._hub.rooms},
             "water_levels": {str(r["id"]): r["water"] for r in self._hub.rooms},
+            "contours": self._hub.geo,
         }
+
+
+class X600Position(X600Sensor):
+    """Raw robot pose from Tuya DP 6/7, published as "x,y"."""
+
+    def __init__(self, hub) -> None:
+        super().__init__(hub, "pos", "Position", "x600_position")
+
+    @property
+    def native_value(self):
+        return self._hub.state.get("pos")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
     hub = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([X600Battery(hub), X600Error(hub), X600State(hub), X600Rooms(hub)])
+    async_add_entities([X600Battery(hub), X600Error(hub), X600State(hub), X600Rooms(hub), X600Position(hub)])
     return True
